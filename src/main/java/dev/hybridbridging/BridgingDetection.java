@@ -1,11 +1,11 @@
 package dev.hybridbridging;
 
-import net.minecraft.block.BlockState;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.World;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
 
 public final class BridgingDetection {
     private static final double MAX_EDGE_LOOK_DISTANCE = 2.5d;
@@ -13,19 +13,19 @@ public final class BridgingDetection {
 
     private BridgingDetection() {}
 
-    public static boolean shouldUseEdgeAssistance(PlayerEntity player, World world, BlockPos feetPos, Direction facing) {
-        if (player == null || world == null || feetPos == null || facing == null) return false;
-        if (!player.isOnGround() && !player.isSneaking()) return false;
+    public static boolean shouldUseEdgeAssistance(Player player, Level level, BlockPos feetPos, Direction facing) {
+        if (player == null || level == null || feetPos == null || facing == null) return false;
+        if (!player.onGround() && !player.isShiftKeyDown()) return false;
 
-        BlockPos supportAhead = feetPos.down().offset(facing);
-        BlockState supportState = world.getBlockState(supportAhead);
-        if (!supportState.getCollisionShape(world, supportAhead).isEmpty()) return false;
+        BlockPos supportAhead = feetPos.below().relative(facing);
+        BlockState supportState = level.getBlockState(supportAhead);
+        if (!supportState.getCollisionShape(level, supportAhead).isEmpty()) return false;
 
-        Vec3d forward = new Vec3d(facing.getOffsetX(), 0.0d, facing.getOffsetZ());
-        Vec3d toGap = Vec3d.ofCenter(supportAhead).subtract(player.getPos());
-        Vec3d horizontalToGap = new Vec3d(toGap.x, 0.0d, toGap.z);
-        double forwardDistance = horizontalToGap.dotProduct(forward);
-        double lateralDistance = horizontalToGap.subtract(forward.multiply(forwardDistance)).length();
+        Vec3 forward = new Vec3(facing.getStepX(), 0.0d, facing.getStepZ());
+        Vec3 toGap = Vec3.atCenterOf(supportAhead).subtract(player.position());
+        Vec3 horizontalToGap = new Vec3(toGap.x, 0.0d, toGap.z);
+        double forwardDistance = horizontalToGap.dot(forward);
+        double lateralDistance = horizontalToGap.subtract(forward.scale(forwardDistance)).length();
 
         return forwardDistance > 0.0d && forwardDistance <= MAX_EDGE_LOOK_DISTANCE
                 && lateralDistance <= MAX_LATERAL_DISTANCE;

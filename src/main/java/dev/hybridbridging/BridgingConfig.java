@@ -18,7 +18,7 @@ public final class BridgingConfig {
 
     public boolean enabled = true;
     public int fallbackSearchRadius = 3;
-    public double placementTolerance = 0.25d;
+    public double placementTolerance = 1.0d;
     public boolean edgeAssistance = true;
     public boolean diagonalAssistance = true;
 
@@ -42,6 +42,8 @@ public final class BridgingConfig {
             } catch (IOException | RuntimeException e) {
                 HybridBridging.LOGGER.warn("Unable to read config, using defaults", e);
             }
+            instance = new BridgingConfig();
+            return instance;
         }
 
         BridgingConfig defaults = new BridgingConfig();
@@ -53,7 +55,7 @@ public final class BridgingConfig {
 
     private void sanitize() {
         fallbackSearchRadius = Math.max(1, Math.min(5, fallbackSearchRadius));
-        if (!Double.isFinite(placementTolerance)) placementTolerance = 0.25d;
+        if (!Double.isFinite(placementTolerance)) placementTolerance = 1.0d;
         placementTolerance = Math.max(0.01d, Math.min(1.5d, placementTolerance));
     }
 

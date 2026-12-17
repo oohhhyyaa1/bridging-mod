@@ -1,34 +1,44 @@
 plugins {
-    id 'fabric-loom' version '1.7.1'
-    id 'maven-publish'
+    id 'net.fabricmc.fabric-loom' version '1.20.2' apply false
+    id 'net.fabricmc.fabric-loom-remap' version '1.20.2' apply false
 }
 
-version = project.mod_version
-group = project.maven_group
+def targetProps = new Properties()
+file("versions/${target}.properties").withInputStream { targetProps.load(it) }
+// -Pmc=x.y.z compiles a target against another version in its range.
+def minecraftVersion = findProperty('mc') ?: targetProps.minecraft_version
+def javaVersion = targetProps.java_version as int
+// Minecraft 26.1 and later ships unobfuscated, so nothing needs remapping.
+def obfuscated = minecraftVersion.startsWith('1.')
+
+apply plugin: obfuscated ? 'net.fabricmc.fabric-loom-remap' : 'net.fabricmc.fabric-loom'
+
+version = "${mod_version}+mc${target}"
+group = maven_group
+layout.buildDirectory = file("build/${target}")
 
 repositories {
     mavenCentral()
-    maven { url = uri('https://maven.fabricmc.net/') }
 }
+
+sourceSets.main.java.srcDir "src/compat/${targetProps.reach}/java"
 
 dependencies {
-    minecraft "com.mojang:minecraft:${project.minecraft_version}"
-    mappings "net.fabricmc:yarn:${project.yarn_mappings}:v2"
-    modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
-    modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+    minecraft "com.mojang:minecraft:${minecraftVersion}"
+    if (obfuscated) {
+        mappings loom.officialMojangMappings()
+        modImplementation "net.fabricmc:fabric-loader:${loader_version}"
+    } else {
+        implementation "net.fabricmc:fabric-loader:${loader_version}"
+    }
 
-    testImplementation platform('org.junit:junit-bom:5.10.2')
+    testImplementation platform('org.junit:junit-bom:5.11.4')
     testImplementation 'org.junit.jupiter:junit-jupiter'
-}
-
-java {
-    withSourcesJar()
-    sourceCompatibility = JavaVersion.VERSION_21
-    targetCompatibility = JavaVersion.VERSION_21
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 
 tasks.withType(JavaCompile).configureEach {
-    it.options.release = 21
+    options.release = javaVersion
 }
 
 test {
@@ -39,16 +49,9 @@ test {
 }
 
 processResources {
-    inputs.property 'version', project.version
-    filesMatching('fabric.mod.json') {
-        expand version: project.version
-    }
-}
-
-publishing {
-    publications {
-        mavenJava(MavenPublication) {
-            from components.java
-        }
+    def expansion = [version: project.version, minecraft_range: targetProps.minecraft_range, java_version: javaVersion]
+    inputs.properties expansion
+    filesMatching(['fabric.mod.json', 'bridging-mod.mixins.json']) {
+        expand expansion
     }
 }
